@@ -206,3 +206,11 @@ async def batch(files: list[UploadFile] = File(...),
     return Response(content=payload, media_type="application/zip",
                     headers={"Content-Disposition":
                              'attachment; filename="imageforge-batch.zip"'})
+
+
+# Static assets for the web page (CSS and JavaScript, no build step).
+import os as _os
+from fastapi.staticfiles import StaticFiles as _StaticFiles
+_static_dir = _os.path.join(_os.path.dirname(__file__), "static")
+if _os.path.isdir(_static_dir):
+    app.mount("/static", _StaticFiles(directory=_static_dir), name="static")
