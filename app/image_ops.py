@@ -219,3 +219,50 @@ def image_info(image, filename=None, file_size=None):
         "dpi": list(image.info["dpi"]) if "dpi" in image.info else None,
         "exif": exif,
     }
+
+
+FAVICON_SIZES = (16, 32, 48, 64, 128, 180, 192, 512)
+
+
+def _square(image):
+    side = min(image.width, image.height)
+    left = (image.width - side) // 2
+    top = (image.height - side) // 2
+    return image.crop((left, top, left + side, top + side))
+
+
+def favicon_zip(image, include_ico=True):
+    square = _square(image.convert("RGBA"))
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for size in FAVICON_SIZES:
+            icon = square.resize((size, size), Image.Resampling.LANCZOS)
+            png = io.BytesIO()
+            icon.save(png, "PNG", optimize=True)
+            archive.writestr(f"favicon-{size}x{size}.png", png.getvalue())
+        if include_ico:
+            ico = io.BytesIO()
+            square.resize((256, 256), Image.Resampling.LANCZOS).save(
+                ico, "ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64)])
+            archive.writestr("favicon.ico", ico.getvalue())
+        manifest = {
+            "name": "My Website",
+            "short_name": "My Website",
+            "icons": [
+                {"src": f"favicon-{s}x{s}.png", "sizes": f"{s}x{s}",
+                 "type": "image/png"}
+                for s in (192, 512)
+            ],
+            "display": "standalone",
+        }
+        archive.writestr("site.webmanifest", json.dumps(manifest, indent=2))
+        archive.writestr(
+            "README.txt",
+            "Add these files to your website root and link them in your HTML:\n"
+            '<link rel="icon" href="/favicon.ico" sizes="any">\n'
+            '<link rel="icon" type="image/png" sizes="32x32" '
+            'href="/favicon-32x32.png">\n'
+            '<link rel="apple-touch-icon" sizes="180x180" '
+            'href="/favicon-180x180.png">\n'
+            '<link rel="manifest" href="/site.webmanifest">\n')
+    return buffer.getvalue()
