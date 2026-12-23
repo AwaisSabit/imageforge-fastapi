@@ -150,3 +150,34 @@ def watermark_image(image, text, position="bottom-right", opacity=60,
     draw.text((x + 2, y + 2), text, font=font, fill=(0, 0, 0, alpha))
     draw.text((x, y), text, font=font, fill=(255, 255, 255, alpha))
     return Image.alpha_composite(base, overlay)
+
+
+FILTERS = ("grayscale", "sepia", "blur", "sharpen", "brightness", "contrast")
+
+
+def apply_filter(image, name, amount=None):
+    name = (name or "").lower()
+    if name not in FILTERS:
+        raise bad_request("Filter must be one of: " + ", ".join(FILTERS) + ".",
+                          "invalid_filter")
+    if name == "grayscale":
+        return ImageOps.grayscale(image.convert("RGB")).convert("RGB")
+    if name == "sepia":
+        gray = ImageOps.grayscale(image.convert("RGB"))
+        return ImageOps.colorize(gray, black=(43, 30, 18), white=(255, 240, 214))
+    if name == "blur":
+        radius = 2.0 if amount is None else amount
+        if not 0.1 <= radius <= 50:
+            raise bad_request("Blur amount must be between 0.1 and 50.",
+                              "invalid_amount")
+        return image.filter(ImageFilter.GaussianBlur(radius))
+    if name == "sharpen":
+        return image.filter(ImageFilter.UnsharpMask(radius=2, percent=160,
+                                                    threshold=2))
+    factor = 1.2 if amount is None else amount
+    if not 0 <= factor <= 3:
+        raise bad_request("Amount must be between 0 and 3 for this filter.",
+                          "invalid_amount")
+    enhancer = (ImageEnhance.Brightness if name == "brightness"
+                else ImageEnhance.Contrast)
+    return enhancer(image.convert("RGB")).enhance(factor)
