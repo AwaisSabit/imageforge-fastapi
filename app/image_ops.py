@@ -73,3 +73,15 @@ def output_filename(original_name, suffix, fmt):
 
 def media_type_for(fmt):
     return config.OUTPUT_FORMATS[ensure_output_format(fmt)][1]
+
+
+def crop_image(image, x, y, width, height):
+    if x < 0 or y < 0:
+        raise bad_request("Crop x and y must be zero or greater.", "invalid_crop")
+    if width < 1 or height < 1:
+        raise bad_request("Crop width and height must be at least 1.", "invalid_crop")
+    if x + width > image.width or y + height > image.height:
+        raise bad_request(
+            f"Crop box goes outside the image ({image.width}x{image.height}).",
+            "invalid_crop")
+    return image.crop((x, y, x + width, y + height))
