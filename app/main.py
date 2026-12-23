@@ -132,3 +132,29 @@ async def rotate(file: UploadFile = File(...),
     payload = image_ops.encode_image(result, format, quality)
     name = image_ops.output_filename(file.filename, "rotated", format)
     return image_response(payload, name, format)
+
+
+@app.post("/api/watermark", tags=["images"])
+async def watermark(file: UploadFile = File(...),
+                    text: str = Form(...),
+                    position: str = Form("bottom-right"),
+                    opacity: int = Form(60),
+                    font_size: int = Form(None),
+                    format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    result = image_ops.watermark_image(image, text, position, opacity,
+                                       font_size)
+    payload = image_ops.encode_image(result, format, quality)
+    name = image_ops.output_filename(file.filename, "watermarked", format)
+    return image_response(payload, name, format)
+
+
+@app.post("/api/filter", tags=["images"])
+async def apply_filter(file: UploadFile = File(...),
+                       name: str = Form(...), amount: float = Form(None),
+                       format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    result = image_ops.apply_filter(image, name, amount)
+    payload = image_ops.encode_image(result, format, quality)
+    filename = image_ops.output_filename(file.filename, name.lower(), format)
+    return image_response(payload, filename, format)
