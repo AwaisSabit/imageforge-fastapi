@@ -158,3 +158,20 @@ async def apply_filter(file: UploadFile = File(...),
     payload = image_ops.encode_image(result, format, quality)
     filename = image_ops.output_filename(file.filename, name.lower(), format)
     return image_response(payload, filename, format)
+
+
+@app.post("/api/info", tags=["images"])
+async def info(file: UploadFile = File(...)):
+    image, data = await read_image(file)
+    return image_ops.image_info(image, filename=file.filename,
+                                file_size=len(data))
+
+
+@app.post("/api/favicon", tags=["images"])
+async def favicon(file: UploadFile = File(...),
+                  include_ico: bool = Form(True)):
+    image, _data = await read_image(file)
+    payload = image_ops.favicon_zip(image, include_ico=include_ico)
+    return Response(content=payload, media_type="application/zip",
+                    headers={"Content-Disposition":
+                             'attachment; filename="favicon-pack.zip"'})
