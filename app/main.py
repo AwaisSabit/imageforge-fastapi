@@ -109,3 +109,26 @@ async def convert(file: UploadFile = File(...),
     payload = image_ops.convert_image(image, fmt=format, quality=quality)
     name = image_ops.output_filename(file.filename, "converted", format)
     return image_response(payload, name, format)
+
+
+@app.post("/api/crop", tags=["images"])
+async def crop(file: UploadFile = File(...),
+               x: int = Form(...), y: int = Form(...),
+               width: int = Form(...), height: int = Form(...),
+               format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    result = image_ops.crop_image(image, x, y, width, height)
+    payload = image_ops.encode_image(result, format, quality)
+    name = image_ops.output_filename(file.filename, "cropped", format)
+    return image_response(payload, name, format)
+
+
+@app.post("/api/rotate", tags=["images"])
+async def rotate(file: UploadFile = File(...),
+                 angle: float = Form(90), flip: str = Form("none"),
+                 format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    result = image_ops.rotate_flip_image(image, angle, flip)
+    payload = image_ops.encode_image(result, format, quality)
+    name = image_ops.output_filename(file.filename, "rotated", format)
+    return image_response(payload, name, format)
