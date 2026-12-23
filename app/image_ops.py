@@ -181,3 +181,41 @@ def apply_filter(image, name, amount=None):
     enhancer = (ImageEnhance.Brightness if name == "brightness"
                 else ImageEnhance.Contrast)
     return enhancer(image.convert("RGB")).enhance(factor)
+
+
+def _clean_exif_value(value):
+    if isinstance(value, bytes):
+        return value.decode("utf-8", "ignore").strip("\x00 ") or None
+    if isinstance(value, (tuple, list)):
+        return [_clean_exif_value(v) for v in value]
+    if isinstance(value, (int, float, str)):
+        return value
+    return str(value)
+
+
+def image_info(image, filename=None, file_size=None):
+    from PIL import ExifTags
+    exif = {}
+    try:
+        raw = image.getexif()
+        for tag_id, value in raw.items():
+            cleaned = _clean_exif_value(value)
+            if cleaned is not None:
+                exif[ExifTags.TAGS.get(tag_id, str(tag_id))] = cleaned
+    except Exception:
+        exif = {}
+    frames = image.info.get("imageforge_frames", 1)
+    return {
+        "filename": filename,
+        "format": image.format,
+        "width": image.width,
+        "height": image.height,
+        "mode": image.mode,
+        "has_alpha": image.mode in ("RGBA", "LA")
+                     or "transparency" in image.info,
+        "file_size_bytes": file_size,
+        "animated": bool(frames and frames > 1),
+        "frames": frames,
+        "dpi": list(image.info["dpi"]) if "dpi" in image.info else None,
+        "exif": exif,
+    }
