@@ -85,3 +85,22 @@ def crop_image(image, x, y, width, height):
             f"Crop box goes outside the image ({image.width}x{image.height}).",
             "invalid_crop")
     return image.crop((x, y, x + width, y + height))
+
+
+def rotate_flip_image(image, angle=0, flip="none"):
+    flip = (flip or "none").lower()
+    if flip not in ("none", "horizontal", "vertical", "both"):
+        raise bad_request("Flip must be none, horizontal, vertical or both.",
+                          "invalid_flip")
+    if not -360 <= angle <= 360:
+        raise bad_request("Angle must be between -360 and 360 degrees.",
+                          "invalid_angle")
+    result = image
+    if flip in ("horizontal", "both"):
+        result = ImageOps.mirror(result)
+    if flip in ("vertical", "both"):
+        result = ImageOps.flip(result)
+    if angle:
+        result = result.rotate(angle, expand=True,
+                               resample=Image.Resampling.BICUBIC)
+    return result
