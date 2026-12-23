@@ -104,3 +104,49 @@ def rotate_flip_image(image, angle=0, flip="none"):
         result = result.rotate(angle, expand=True,
                                resample=Image.Resampling.BICUBIC)
     return result
+
+
+WATERMARK_POSITIONS = ("top-left", "top-right", "bottom-left",
+                       "bottom-right", "center")
+
+
+def watermark_image(image, text, position="bottom-right", opacity=60,
+                    font_size=None):
+    text = (text or "").strip()
+    if not text:
+        raise bad_request("Watermark text must not be empty.", "missing_text")
+    if len(text) > 120:
+        raise bad_request("Watermark text is too long (120 characters max).",
+                          "text_too_long")
+    if position not in WATERMARK_POSITIONS:
+        raise bad_request("Position must be one of: "
+                          + ", ".join(WATERMARK_POSITIONS) + ".",
+                          "invalid_position")
+    if not 0 <= opacity <= 100:
+        raise bad_request("Opacity must be between 0 and 100.", "invalid_opacity")
+    base = image.convert("RGBA")
+    overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    size = font_size or max(14, min(base.width, base.height) // 12)
+    if not 8 <= size <= 400:
+        raise bad_request("Font size must be between 8 and 400.", "invalid_font_size")
+    try:
+        font = ImageFont.load_default(size=size)
+    except TypeError:
+        font = ImageFont.load_default()
+    bbox = draw.textbbox((0, 0), text, font=font)
+    text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    margin = max(8, size // 2)
+    spots = {
+        "top-left": (margin, margin),
+        "top-right": (base.width - text_w - margin, margin),
+        "bottom-left": (margin, base.height - text_h - margin),
+        "bottom-right": (base.width - text_w - margin,
+                         base.height - text_h - margin),
+        "center": ((base.width - text_w) // 2, (base.height - text_h) // 2),
+    }
+    x, y = spots[position]
+    alpha = round(255 * opacity / 100)
+    draw.text((x + 2, y + 2), text, font=font, fill=(0, 0, 0, alpha))
+    draw.text((x, y), text, font=font, fill=(255, 255, 255, alpha))
+    return Image.alpha_composite(base, overlay)
