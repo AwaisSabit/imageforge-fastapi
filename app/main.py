@@ -75,7 +75,8 @@ def tools():
 
 @app.get("/", response_class=HTMLResponse, tags=["system"])
 def home():
-    return "<h1>ImageForge</h1><p>See <a href='/docs'>/docs</a>.</p>"
+    from .ui import INDEX_HTML
+    return INDEX_HTML
 
 
 @app.post("/api/resize", tags=["images"])
