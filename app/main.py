@@ -175,3 +175,33 @@ async def favicon(file: UploadFile = File(...),
     return Response(content=payload, media_type="application/zip",
                     headers={"Content-Disposition":
                              'attachment; filename="favicon-pack.zip"'})
+
+
+@app.post("/api/batch", tags=["images"])
+async def batch(files: list[UploadFile] = File(...),
+                operation: str = Form("convert"),
+                format: str = Form("png"), quality: int = Form(85),
+                width: int = Form(None), height: int = Form(None),
+                keep_aspect: bool = Form(True),
+                angle: float = Form(90), flip: str = Form("none"),
+                amount: float = Form(None)):
+    if not files:
+        raise ImageForgeError(400, "no_files", "Upload at least one image.")
+    if len(files) > config.MAX_BATCH_FILES:
+        raise ImageForgeError(
+            400, "too_many_files",
+            f"A batch can hold at most {config.MAX_BATCH_FILES} files.")
+    payloads = []
+    for upload in files:
+        data = await upload.read(config.MAX_UPLOAD_BYTES + 1)
+        if len(data) > config.MAX_UPLOAD_BYTES:
+            raise ImageForgeError(413, "file_too_large",
+                                  f"{upload.filename} is too large.")
+        payloads.append((upload.filename or "image", data))
+    params = {"format": format, "quality": quality, "width": width,
+              "height": height, "keep_aspect": keep_aspect, "angle": angle,
+              "flip": flip, "amount": amount}
+    payload, _report = image_ops.batch_process(payloads, operation, params)
+    return Response(content=payload, media_type="application/zip",
+                    headers={"Content-Disposition":
+                             'attachment; filename="imageforge-batch.zip"'})
