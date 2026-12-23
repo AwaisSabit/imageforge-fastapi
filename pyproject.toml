@@ -1,0 +1,8 @@
+[project]
+name = "imageforge-fastapi"
+version = "1.0.0"
+description = "Advanced image toolkit API and web UI built with FastAPI and Pillow"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
