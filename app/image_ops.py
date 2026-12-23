@@ -28,3 +28,48 @@ def resize_image(image, width=None, height=None, keep_aspect=True):
     else:
         new_size = (width or image.width, height or image.height)
     return image.resize(new_size, Image.Resampling.LANCZOS)
+
+
+def _flatten(image, background=(255, 255, 255)):
+    """Drop transparency onto a solid background for JPG/BMP output."""
+    if image.mode in ("RGBA", "LA") or (image.mode == "P" and "transparency" in image.info):
+        rgba = image.convert("RGBA")
+        base = Image.new("RGB", rgba.size, background)
+        base.paste(rgba, mask=rgba.split()[3])
+        return base
+    return image.convert("RGB")
+
+
+def encode_image(image, fmt="png", quality=85):
+    """Encode a Pillow image to bytes in the requested output format."""
+    fmt = ensure_output_format(fmt)
+    quality = ensure_quality(quality)
+    pil_format, _media, _ext = config.OUTPUT_FORMATS[fmt]
+    buffer = io.BytesIO()
+    if pil_format == "JPEG":
+        _flatten(image).save(buffer, "JPEG", quality=quality, optimize=True)
+    elif pil_format == "WEBP":
+        image.save(buffer, "WEBP", quality=quality, method=4)
+    elif pil_format == "BMP":
+        _flatten(image).save(buffer, "BMP")
+    else:
+        image.save(buffer, "PNG", optimize=True)
+    return buffer.getvalue()
+
+
+def compress_image(image, quality=80, fmt="jpg"):
+    return encode_image(image, fmt=fmt, quality=quality)
+
+
+def convert_image(image, fmt="png", quality=85):
+    return encode_image(image, fmt=fmt, quality=quality)
+
+
+def output_filename(original_name, suffix, fmt):
+    stem = os.path.splitext(os.path.basename(original_name or "image"))[0] or "image"
+    ext = config.OUTPUT_FORMATS[ensure_output_format(fmt)][2]
+    return f"{stem}-{suffix}.{ext}"
+
+
+def media_type_for(fmt):
+    return config.OUTPUT_FORMATS[ensure_output_format(fmt)][1]
