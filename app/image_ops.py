@@ -266,3 +266,60 @@ def favicon_zip(image, include_ico=True):
             'href="/favicon-180x180.png">\n'
             '<link rel="manifest" href="/site.webmanifest">\n')
     return buffer.getvalue()
+
+
+BATCH_OPERATIONS = ("resize", "compress", "convert", "grayscale", "sepia",
+                    "blur", "sharpen", "rotate")
+
+
+def _batch_one(image, operation, params):
+    if operation == "resize":
+        return resize_image(image, params.get("width"), params.get("height"),
+                            params.get("keep_aspect", True))
+    if operation in ("compress", "convert"):
+        return image
+    if operation == "rotate":
+        return rotate_flip_image(image, params.get("angle", 90),
+                                 params.get("flip", "none"))
+    return apply_filter(image, operation, params.get("amount"))
+
+
+def batch_process(files, operation, params=None):
+    """files is a list of (filename, image). Returns (zip_bytes, report)."""
+    from .validation import load_image  # local import avoids a cycle
+    params = params or {}
+    operation = (operation or "").lower()
+    if operation not in BATCH_OPERATIONS:
+        raise bad_request("Batch operation must be one of: "
+                          + ", ".join(BATCH_OPERATIONS) + ".",
+                          "invalid_operation")
+    fmt = ensure_output_format(params.get("format") or "png")
+    quality = ensure_quality(params.get("quality"))
+    buffer = io.BytesIO()
+    report = {"operation": operation, "processed": [], "failed": []}
+    used_names = set()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for filename, data in files:
+            try:
+                image = load_image(data)
+                result = _batch_one(image, operation, params)
+                payload = encode_image(result, fmt=fmt, quality=quality)
+                name = output_filename(filename, operation, fmt)
+                stem, ext = os.path.splitext(name)
+                counter = 2
+                while name in used_names:
+                    name = f"{stem}-{counter}{ext}"
+                    counter += 1
+                used_names.add(name)
+                archive.writestr(name, payload)
+                report["processed"].append(
+                    {"source": filename, "output": name,
+                     "bytes": len(payload)})
+            except Exception as exc:  # keep going, report per file
+                message = getattr(exc, "message", str(exc))
+                report["failed"].append({"source": filename, "error": message})
+        archive.writestr("report.json", json.dumps(report, indent=2))
+    if not report["processed"]:
+        raise bad_request("No image in the batch could be processed. "
+                          "Check the files and try again.", "batch_failed")
+    return buffer.getvalue(), report
