@@ -76,3 +76,36 @@ def tools():
 @app.get("/", response_class=HTMLResponse, tags=["system"])
 def home():
     return "<h1>ImageForge</h1><p>See <a href='/docs'>/docs</a>.</p>"
+
+
+@app.post("/api/resize", tags=["images"])
+async def resize(file: UploadFile = File(...),
+                 width: int = Form(None), height: int = Form(None),
+                 keep_aspect: bool = Form(True),
+                 format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    result = image_ops.resize_image(image, width, height, keep_aspect)
+    payload = image_ops.encode_image(result, format, quality)
+    name = image_ops.output_filename(file.filename, "resized", format)
+    return image_response(payload, name, format)
+
+
+@app.post("/api/compress", tags=["images"])
+async def compress(file: UploadFile = File(...),
+                   quality: int = Form(80), format: str = Form("jpg"),
+                   max_width: int = Form(None)):
+    image, _data = await read_image(file)
+    if max_width:
+        image = image_ops.resize_image(image, width=max_width)
+    payload = image_ops.compress_image(image, quality=quality, fmt=format)
+    name = image_ops.output_filename(file.filename, "compressed", format)
+    return image_response(payload, name, format)
+
+
+@app.post("/api/convert", tags=["images"])
+async def convert(file: UploadFile = File(...),
+                  format: str = Form("png"), quality: int = Form(85)):
+    image, _data = await read_image(file)
+    payload = image_ops.convert_image(image, fmt=format, quality=quality)
+    name = image_ops.output_filename(file.filename, "converted", format)
+    return image_response(payload, name, format)
